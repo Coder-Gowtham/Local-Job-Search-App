@@ -61,6 +61,7 @@ It's a **modular monolith**: one deployable app, with separate modules for each 
 | Frontend | React 18, TypeScript, Vite 6 | Uses React state, hash routing and plain CSS, with no UI or state library |
 | Tests | Vitest 2 | Real PostgreSQL, with fake job feeds and a fake Google |
 | Running it | Docker Compose | Starts the app and database together |
+| Automatic checks | GitHub Actions | Runs the tests and builds for pushes to `main` and pull requests |
 
 The versions above are the main ones in use. `package.json` gives the allowed ranges, and the lock files give the exact versions.
 
@@ -80,6 +81,7 @@ The versions above are the main ones in use. `package.json` gives the allowed ra
 | [gmail/](../backend/src/gmail/) | Google sign-in, accounts, reading email and replies |
 | [migrations/](../backend/migrations/) | Numbered SQL files |
 | [frontend/src/](../frontend/src/) | Pages and components |
+| [.github/workflows/tests.yml](../.github/workflows/tests.yml) | Automatic checks on GitHub |
 
 ### Startup and shutdown
 
@@ -491,6 +493,30 @@ There are **200 automated backend tests**. They all passed on 1 December 2026.
 - **The tests use a real PostgreSQL server** because SQL rules, locks and transactions need a real database. It's temporary, kept in memory and separate from real data. **Never put real data in it.** Each database test file uses its own database. Two upgrade tests each make another and remove it afterwards.
 - **External services are replaced with fakes** through the `fetcher` setting. Tests don't contact job feeds or Google. [fakeGoogle.ts](../backend/test/fakeGoogle.ts) copies the behaviour the app needs, including PKCE, permissions, cancelling all access and sending. **A fake can't prove that the real Google works the same way.**
 - **Checking the tests themselves:** protections were broken one at a time to see whether tests noticed. This is a small, manual version of **mutation testing**. The tests caught 8 of 8 changes to the first Gmail version and 10 of 10 to the version with several accounts. For replies, they first caught 21 of 22. The missed change removed line breaks from subjects, but a second protection still stopped header injection. After adding a direct check, that change was caught too. For Ashby, they caught 16 of 17. The missed change accepted a lookalike website, but a second check still rejected it, and jobs are only ever requested from Ashby's own address. These results cover only the changes that were tried.
+
+### Automatic checks on GitHub
+
+[tests.yml](../.github/workflows/tests.yml) is a **continuous integration (CI)** workflow. For each push to `main` and each pull request, it starts with a clean Linux machine, then:
+
+1. installs the exact package versions in the lock files with `npm ci`
+2. checks types and builds the frontend
+3. starts the same temporary PostgreSQL database used for local tests, then runs the backend tests
+4. builds the Docker image
+
+The workflow doesn't start the finished app or update a live copy. It also doesn't stop changes from being merged if a check fails. That would need a branch protection rule on GitHub.
+
+**Pull requests can contain code from anyone**, so the workflow is designed to limit what that code can do:
+
+| Protection | Why |
+| --- | --- |
+| No secrets, and only made-up data | There are no project secrets to steal |
+| `pull_request`, **not** `pull_request_target` | `pull_request_target` can give a workflow access to secrets and write permission. Running code from a pull request there would be unsafe. |
+| `contents: read`, and `persist-credentials: false` | The workflow's GitHub token can't change the repo, and checkout doesn't leave it where later steps could use it |
+| No caches | Files from one run can't affect another |
+| Actions pinned to exact commits | If a version tag is moved, the code being run doesn't change. These commits need to be updated by hand. |
+| A 15-minute limit | Stops a run that gets stuck |
+
+Only the actions are pinned to exact commits. The Docker images and GitHub's Linux machine can still receive updates. GitHub may ask for approval before running a pull request from a new contributor. **Review its code first, especially any changes to the workflow.**
 
 ### Manual and real-world checks
 

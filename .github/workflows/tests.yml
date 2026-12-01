@@ -1,0 +1,70 @@
+# Runs the tests and builds for every push to main and every pull request.
+#
+# Pull requests can contain code from anyone, so this workflow:
+# - uses no secrets. Keep it that way, and never change pull_request to pull_request_target.
+# - gives its GitHub token read-only access, and doesn't leave the token where the code could use it
+# - saves no caches, so one run can't affect another
+# - pins each action to an exact commit. To update one, check its official release, then change the commit and version.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # lets the owner start it from the Actions tab
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install backend packages
+        working-directory: backend
+        run: npm ci
+
+      - name: Install frontend packages
+        working-directory: frontend
+        run: npm ci
+
+      - name: Check backend types
+        working-directory: backend
+        run: npm run typecheck
+
+      - name: Check frontend types and build
+        working-directory: frontend
+        run: npm run build
+
+      # The same temporary database that's used for local tests. It holds only made-up data.
+      - name: Start the test database
+        run: docker compose -f docker-compose.test.yml up -d --wait
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test -- --silent
+
+      - name: Show the test database logs
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --tail 50
+
+      - name: Build the Docker image
+        run: docker build -t jobsearch-ci .

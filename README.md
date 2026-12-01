@@ -1,5 +1,7 @@
 # Local Job Search App
 
+[![Tests](https://github.com/Coder-Gowtham/Local-Job-Search-App/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Coder-Gowtham/Local-Job-Search-App/actions/workflows/tests.yml)
+
 A job-search dashboard that runs on your own computer. It collects jobs from companies' official public feeds, scores them against your profile, tracks your applications, and can connect to Gmail.
 
 **You stay in control:** you submit every job application yourself on the official form, and emails are sent only after you review them. The running app doesn't use AI or any paid AI service.
@@ -341,6 +343,8 @@ docker compose -f docker-compose.test.yml down
 ```
 
 The tests use fixture feeds in `backend/test/fixtures` and three throwaway databases (`jobsearch_test`, `jobsearch_auth_test` and `jobsearch_gmail_test`) on that temporary server. The upgrade tests create other databases and remove them afterwards. They make no network calls and submit nothing. They cover URL parsing, feed normalisation, scoring, no duplicates on repeated sync, status and first-seen preserved across resync, failed or timed-out fetches preserving data, complete, incomplete and empty feeds, Lever paging, Ashby feeds, error history, overlapping-sync protection, the approve → confirm → Applied rule, rollback when a save fails partway, the to-do list, login and sessions, request checks, keeping request bodies out of the logs, and Gmail. The Gmail tests use a fake Google and made-up email. They cover sign-in, encryption, expired access, keeping several accounts separate, hostile email, links, tasks and replies (reviewing, sending only once, unclear results and unsafe addresses or headers). There are no automated frontend tests.
+
+**Automatic tests:** [GitHub Actions](.github/workflows/tests.yml) is set up to check types, run the backend tests, and build the frontend and Docker image. It runs for each push to `main` and each pull request, although GitHub may ask for approval before running one from a new contributor. It uses no secrets. Don't add any, because pull requests can contain code from anyone.
 
 Hot-reload dev loop: start the temporary database and stop the app container (`docker compose stop app`), because both use port 8080. Then run `npm run dev` in `backend/` (API on :8080, with its files in `data/dev`), then `npm run dev` in `frontend/` (UI on http://127.0.0.1:5173, proxying `/api`).
 
