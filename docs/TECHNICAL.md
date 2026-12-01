@@ -2,7 +2,7 @@
 
 How this app is built, why it works this way, and what has and hasn't been tested. Update this document whenever the app changes.
 
-- **Last checked against the code:** 1 December 2026, after migration 007 (email replies).
+- **Last checked against the code:** 1 December 2026, after migration 008 (Ashby job boards).
 - **Other documents:** the [README](../README.md) covers setup and everyday use.
 - **About this project:** a personal project, built with AI help. The running app doesn't use AI.
 - **Never add** passwords, keys, tokens, email addresses, email content or personal details to this document.
@@ -29,7 +29,7 @@ How this app is built, why it works this way, and what has and hasn't been teste
 
 The app runs on one laptop for one user. It:
 
-- collects jobs from companies' public Greenhouse and Lever feeds, and lets you add other jobs by URL
+- collects jobs from companies' public Greenhouse, Lever and Ashby feeds, and lets you add other jobs by URL
 - scores each job against your profile using fixed rules, and shows its reasons
 - tracks applications. **You submit each one yourself** on the official form, and a job can't become **Applied** until you've confirmed that you submitted it
 - keeps a to-do list, optionally linked to jobs and emails
@@ -44,7 +44,7 @@ Browser (React)
 app container: one Node.js process
    |- serves the built React files
    |- Express API
-   |- sync scheduler ---------> Greenhouse and Lever public feeds
+   |- sync scheduler ---------> Greenhouse, Lever and Ashby public feeds
    |- Gmail service ----------> Google sign-in and Gmail API
    |                  files --> ./data/resumes
    v
@@ -161,6 +161,7 @@ These are database foreign keys, so the rules apply whatever the app does. Remov
 | 005 | One Gmail account, plus job and task links |
 | 006 | Several Gmail accounts, keeping the existing connection and label |
 | 007 | Optional replies and a record of each attempt to send one |
+| 008 | Ashby as an allowed source for companies and jobs |
 
 ### Transactions and locks
 
@@ -182,12 +183,26 @@ Syncs can also start from **Sync now**, when a company is added, or when one com
 
 ### Reading feeds
 
-Both feeds are public and don't need a login. Code for each provider converts its data to the same `NormalizedJob` format, so the rest of the app doesn't need to know where a job came from. Links are accepted only if they use `http` or `https`.
+All three feeds are public and don't need a login. Code for each provider converts its data to the same `NormalizedJob` format, so the rest of the app doesn't need to know where a job came from. Links are accepted only if they use `http` or `https`.
 
 Each result includes **`complete`**, which says whether the feed appears to list every open job. The app closes missing jobs only if this is true.
 
 - **Greenhouse** returns one list. It's complete if no jobs are malformed and, when `meta.total` is given, the total matches.
+- **Ashby** ([ashby.ts](../backend/src/providers/ashby.ts)) returns one list, with no total. It's complete if every listed job has a title, a safe link and an ID that isn't repeated. Jobs with `isListed: false` aren't added. Without a total, the app **can't detect a list that looks valid but was cut short**.
 - **Lever** returns pages of up to 100 jobs, with no total. Each page **starts with the last job from the previous page** (`fetchAllPages`). If that job isn't there, the list changed while it was being read, so it's incomplete. Repeated or malformed jobs also make it incomplete. If any page fails, nothing from that check is applied.
+
+### Checking what real feeds contain
+
+Before adding Ashby, 1,453 real jobs from 8 boards were checked. They showed details that the documentation didn't make clear:
+
+| What the real feeds showed | What the app does |
+| --- | --- |
+| `isRemote` was also `true` for **830 hybrid jobs** | Uses `workplaceType`, and only uses `isRemote` if that's missing |
+| Countries are names, and can vary (`United States` and `USA`) | Converts India's country name to `IN`, which matching expects. Without this, a remote job in India could be marked as outside India. |
+| 401 jobs had extra locations | Includes them, so a job open in India is found even if its main location is elsewhere. If an Indian office's name doesn't include its city or country, they're added. |
+| Every job had an `id`, but the documentation doesn't list one | Uses it. Jobs without one are skipped, and no jobs are closed in that check. Using another field instead could create duplicates. |
+
+A separate check showed that **board names ignore letter case**. The app saves them in lowercase, so the same board can't be added twice with different capital letters.
 
 ### Saving results
 
@@ -464,18 +479,18 @@ Common error statuses:
 
 ## 13. Testing
 
-There are **178 automated backend tests**. They all passed on 1 December 2026.
+There are **200 automated backend tests**. They all passed on 1 December 2026.
 
 | File | Tests | What they cover |
 | --- | --- | --- |
-| [unit.test.ts](../backend/test/unit.test.ts) | 41 | Company links, feed conversion, matching and Lever pages |
-| [sync.test.ts](../backend/test/sync.test.ts) | 24 | Syncing, application steps, saving everything or nothing, and tasks |
+| [unit.test.ts](../backend/test/unit.test.ts) | 58 | Company links, feed conversion, matching, Lever pages and Ashby feeds |
+| [sync.test.ts](../backend/test/sync.test.ts) | 29 | Syncing, application steps, saving everything or nothing, tasks, and Ashby boards and database upgrade |
 | [auth.test.ts](../backend/test/auth.test.ts) | 35 | Request checks, login, sessions, password limits and log privacy |
 | [gmail.test.ts](../backend/test/gmail.test.ts) | 78 | Google sign-in, several accounts, hostile email, encryption, replies and log privacy |
 
-- **The tests use a real PostgreSQL server** because SQL rules, locks and transactions need a real database. It's temporary, kept in memory and separate from real data. **Never put real data in it.** Each database test file uses its own database. One upgrade test makes another and removes it afterwards.
+- **The tests use a real PostgreSQL server** because SQL rules, locks and transactions need a real database. It's temporary, kept in memory and separate from real data. **Never put real data in it.** Each database test file uses its own database. Two upgrade tests each make another and remove it afterwards.
 - **External services are replaced with fakes** through the `fetcher` setting. Tests don't contact job feeds or Google. [fakeGoogle.ts](../backend/test/fakeGoogle.ts) copies the behaviour the app needs, including PKCE, permissions, cancelling all access and sending. **A fake can't prove that the real Google works the same way.**
-- **Checking the tests themselves:** protections were broken one at a time to see whether tests noticed. This is a small, manual version of **mutation testing**. The tests caught 8 of 8 changes to the first Gmail version and 10 of 10 to the version with several accounts. For replies, they first caught 21 of 22. The missed change removed line breaks from subjects, but a second protection still stopped header injection. After adding a direct check, that change was caught too. These results cover only the changes that were tried.
+- **Checking the tests themselves:** protections were broken one at a time to see whether tests noticed. This is a small, manual version of **mutation testing**. The tests caught 8 of 8 changes to the first Gmail version and 10 of 10 to the version with several accounts. For replies, they first caught 21 of 22. The missed change removed line breaks from subjects, but a second protection still stopped header injection. After adding a direct check, that change was caught too. For Ashby, they caught 16 of 17. The missed change accepted a lookalike website, but a second check still rejected it, and jobs are only ever requested from Ashby's own address. These results cover only the changes that were tried.
 
 ### Manual and real-world checks
 
@@ -483,6 +498,7 @@ There are **178 automated backend tests**. They all passed on 1 December 2026.
 | --- | --- |
 | **Browser, using the fake Google** | Several accounts, combined lists, reconnecting, reviewing and editing replies, warnings, a double-click, lost responses, unclear results and a narrow reply screen all worked |
 | **Real job feeds** | Real companies have synced successfully. Some network errors also happened, and their cause is unknown. |
+| **Real Ashby feeds, in a temporary copy** | Four boards with 936 jobs synced twice. The second sync added no duplicates and closed no jobs. All 57 India jobs were recognised, and every job had a description. In the browser, adding a board worked, and repeated, unsupported and missing boards showed clear errors. |
 | **Real Google sign-in** | Connecting accounts, showing email and turning on replies all worked |
 | **One real reply** | Sent between two test accounts. It appeared in both, and the `X-Reply-ID` in the sender's copy matched the app's record. |
 
@@ -517,9 +533,10 @@ See the README's [Development and tests](../README.md#development-and-tests) sec
 3. **The app container runs as root.**
 4. **There are no automated frontend tests.** Start with replies, login and `mergeFeeds`.
 5. **Résumé files are checked only by extension**, and file and database changes can get out of step.
-6. **Only Greenhouse and Lever are synced.** Ashby has a documented public feed and was the best next option when it was researched.
-7. **No automatic backups are set up.** Stopping the app with `docker compose down` keeps its data, but `docker compose down -v` deletes the database.
-8. **Google connections end after 7 days while the project is in Testing.** Google's rules could also limit access in production.
+6. **Only Greenhouse, Lever and Ashby are synced.** SmartRecruiters was the next-best option when others were researched. It gives a total, but each job's description needs another request, and its documentation isn't clear about when a key is needed.
+7. **Ashby feeds have no total**, so jobs missing from a list that looks valid could be closed by mistake. They reopen when they next appear in the feed. One option is to check again before closing an unusually large number of jobs.
+8. **No automatic backups are set up.** Stopping the app with `docker compose down` keeps its data, but `docker compose down -v` deletes the database.
+9. **Google connections end after 7 days while the project is in Testing.** Google's rules could also limit access in production.
 
 ## 15. Keeping this document up to date
 

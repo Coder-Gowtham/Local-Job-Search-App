@@ -1,4 +1,4 @@
-import { FeedError, fetchJson, isWebUrl, type FeedResult, type FetchOptions, type NormalizedJob } from './types.js';
+import { FeedError, fetchJson, isWebUrl, parseDate, type FeedResult, type FetchOptions, type NormalizedJob } from './types.js';
 import { htmlToText } from './text.js';
 
 // Greenhouse Job Board API (public, no auth): https://developers.greenhouse.io/job-board.html
@@ -19,12 +19,6 @@ interface GhJob {
   company_name?: string;
   departments?: { name?: string }[];
   offices?: { name?: string; location?: string }[];
-}
-
-function date(s: unknown): Date | null {
-  if (typeof s !== 'string' || !s) return null;
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 export function normalizeGreenhouse(body: unknown, fallbackCompany: string): FeedResult {
@@ -51,8 +45,8 @@ export function normalizeGreenhouse(body: unknown, fallbackCompany: string): Fee
       // Greenhouse's absolute_url is the official hosted posting, which includes the application form.
       applyUrl: j.absolute_url,
       postingUrl: j.absolute_url,
-      publishedAt: date(j.first_published),
-      sourceUpdatedAt: date(j.updated_at),
+      publishedAt: parseDate(j.first_published),
+      sourceUpdatedAt: parseDate(j.updated_at),
     });
   }
   const total = meta?.total;

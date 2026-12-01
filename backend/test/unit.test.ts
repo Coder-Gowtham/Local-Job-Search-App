@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classifyLocation, extractYears, scoreJob } from '../src/matching.js';
 import { defaultProfile, ProfileSchema } from '../src/profile.js';
+import { normalizeAshby } from '../src/providers/ashby.js';
 import { normalizeGreenhouse } from '../src/providers/greenhouse.js';
 import { fetchBoard, parseBoardInput } from '../src/providers/index.js';
 import { fetchAllPages, normalizeLever } from '../src/providers/lever.js';
@@ -31,16 +32,28 @@ describe('parseBoardInput', () => {
     ['https://api.lever.co/v0/postings/globex?mode=json', 'lever', 'globex', 'global'],
     ['lever:globex', 'lever', 'globex', 'global'],
     ['greenhouse:acmepay', 'greenhouse', 'acmepay', 'global'],
+    ['https://jobs.ashbyhq.com/Initech', 'ashby', 'initech', 'global'],
+    ['jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000001/application?utm=x', 'ashby', 'initech', 'global'],
+    ['https://jobs.ashbyhq.com/Initech%20Labs', 'ashby', 'initech labs', 'global'],
+    ['https://api.ashbyhq.com/posting-api/job-board/initech?includeCompensation=true', 'ashby', 'initech', 'global'],
+    ['ashby:INITECH', 'ashby', 'initech', 'global'],
   ])('%s', (input, provider, token, region) => {
     expect(parseBoardInput(input)).toEqual({ provider, boardToken: token, region });
   });
   it('uses the provider hint for bare tokens', () => {
     expect(parseBoardInput('acmepay', 'greenhouse')?.provider).toBe('greenhouse');
     expect(parseBoardInput('acmepay')).toBeNull();
+    expect(parseBoardInput('Initech Labs', 'ashby')).toEqual({ provider: 'ashby', boardToken: 'initech labs', region: 'global' });
+    expect(parseBoardInput('Initech Labs', 'lever')).toBeNull();
   });
   it('rejects unsupported URLs', () => {
     expect(parseBoardInput('https://www.linkedin.com/jobs/view/123')).toBeNull();
     expect(parseBoardInput('https://example.com/careers')).toBeNull();
+    for (const bad of [
+      'https://jobs.ashbyhq.com/', 'https://jobs.ashbyhq.com/%', 'https://jobs.ashbyhq.com/..%2Fadmin', 'https://www.ashbyhq.com/careers',
+      'https://jobs.ashbyhq.com.evil.example/initech', 'https://api.ashbyhq.com/other/initech', 'ashby-eu:initech',
+    ])
+      expect(parseBoardInput(bad), bad).toBeNull();
   });
 });
 
@@ -201,5 +214,89 @@ describe('Lever paging', () => {
         return ok(skip);
       }),
     ).rejects.toThrow('page failed');
+  });
+});
+
+describe('Ashby', () => {
+  const feed = () => fixture('ashby-initech.json');
+  const normalize = (body: unknown = feed()) => normalizeAshby(body, 'Initech');
+
+  it('reads the listed jobs and hides unlisted ones', () => {
+    const r = normalize();
+    expect(r).toMatchObject({ complete: true, warning: undefined });
+    expect(r.jobs).toHaveLength(3);
+    expect(r.jobs[0]).toEqual({
+      externalId: '00000000-0000-4000-8000-000000000001',
+      company: 'Initech',
+      title: 'Backend Engineer (Node.js)',
+      location: 'Head office, Bengaluru, India',
+      workplaceType: 'hybrid',
+      country: 'IN',
+      department: 'Engineering / Payments',
+      descriptionText: 'Build payment services with Node.js, Express and MySQL. 3-5 years of experience.',
+      applyUrl: 'https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000001/application',
+      postingUrl: 'https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000001',
+      publishedAt: new Date('2026-11-20T09:30:00Z'),
+      sourceUpdatedAt: null,
+    });
+  });
+
+  it('copes with missing plain text, dates and unsafe apply links', () => {
+    const job = normalize().jobs[1];
+    expect(job).toMatchObject({ descriptionText: 'Work with Node.js', publishedAt: null, department: 'Engineering' });
+    expect(job.applyUrl).toBe(job.postingUrl);
+  });
+
+  it('trusts workplaceType over isRemote, which is also true for hybrid jobs', () => {
+    expect(normalize().jobs.map((j) => j.workplaceType)).toEqual(['hybrid', 'remote', 'remote']);
+    const body = feed();
+    Object.assign(body.jobs[0], { workplaceType: 'OnSite' });
+    Object.assign(body.jobs[2], { isRemote: null });
+    expect(normalize(body).jobs.map((j) => j.workplaceType)).toEqual(['on-site', 'remote', null]);
+  });
+
+  it('classifies India jobs correctly, including extra locations and country names', () => {
+    const classes = (body = feed()) => normalize(body).jobs.map((j) => classifyLocation(j, testProfile).cls);
+    expect(classes()).toEqual(['preferred_city', 'remote_india', 'remote_india']);
+    const elsewhere = feed();
+    elsewhere.jobs[1].secondaryLocations = [];
+    elsewhere.jobs[2].address.postalAddress.addressCountry = 'United States';
+    expect(classes(elsewhere)).toEqual(['preferred_city', 'remote_other_country', 'remote_other_country']);
+  });
+
+  it.each([
+    ['no ID', (jobs: any[]) => delete jobs[0].id],
+    ['a repeated ID', (jobs: any[]) => (jobs[0].id = jobs[1].id)],
+    ['no title', (jobs: any[]) => (jobs[0].title = ' ')],
+    ['an unsafe job link', (jobs: any[]) => (jobs[0].jobUrl = 'javascript:alert(1)')],
+    ['an empty entry', (jobs: any[]) => (jobs[0] = null)],
+  ])('is incomplete if a listed job has %s', (_why, breakIt) => {
+    const body = feed();
+    breakIt(body.jobs);
+    const r = normalize(body);
+    expect(r.jobs).toHaveLength(2);
+    expect(r).toMatchObject({ complete: false, warning: expect.stringContaining('not marked inactive') });
+  });
+
+  it('is still complete if an unlisted job is malformed, and copes with odd locations', () => {
+    const body = feed();
+    delete body.jobs[3].id;
+    body.jobs[0].secondaryLocations = [null, {}, { location: 5 }];
+    body.jobs[0].address = null;
+    expect(normalize(body)).toMatchObject({ complete: true, jobs: [{ location: 'Head office', country: null }, {}, {}] });
+  });
+
+  it('rejects unexpected shapes', () => {
+    for (const bad of [null, [], {}, { jobs: {} }]) expect(() => normalize(bad)).toThrow('Ashby');
+  });
+
+  it('calls only the documented address, with the name encoded', async () => {
+    const urls: string[] = [];
+    const fetcher = async (url: string) => {
+      urls.push(url);
+      return Response.json(feed());
+    };
+    await fetchBoard({ provider: 'ashby', boardToken: 'initech labs', region: 'global' }, 'Initech', { fetcher, timeoutMs: 1000 });
+    expect(urls).toEqual(['https://api.ashbyhq.com/posting-api/job-board/initech%20labs']);
   });
 });

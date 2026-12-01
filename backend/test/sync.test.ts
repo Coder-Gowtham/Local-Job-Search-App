@@ -3,7 +3,7 @@
  * never the real database's server).
  * Uses a separate database `jobsearch_test` and fixture feeds — no live network, no real applications.
  */
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -426,5 +426,100 @@ describe('to-do list', () => {
     const { id } = (await api('POST', '/todos', { title: 'Survives', jobId })).body;
     await db.query('DELETE FROM jobs WHERE id = $1', [jobId]);
     expect((await api('GET', '/todos')).body).toMatchObject([{ id, title: 'Survives', job_id: null, job_title: null }]);
+  });
+});
+
+describe('Ashby boards', () => {
+  const route = 'api.ashbyhq.com/posting-api/job-board/initech';
+  const open = () => count(`SELECT count(*)::int AS n FROM jobs WHERE provider = 'ashby' AND is_active`);
+  beforeEach(() => {
+    routes[route] = { kind: 'json', body: fixture('ashby-initech.json') };
+  });
+
+  it('adds a board once, whatever its letter case, and ignores the region', async () => {
+    const r = await api('POST', '/boards', { input: 'https://jobs.ashbyhq.com/Initech', name: 'Initech', region: 'eu' });
+    expect(r).toMatchObject({
+      status: 201,
+      body: { board: { provider: 'ashby', board_token: 'initech', region: 'global' }, sync: { ok: true, fetched: 3, newJobs: 3 } },
+    });
+    expect((await api('POST', '/boards', { input: 'INITECH', provider: 'ashby' })).status).toBe(409);
+    expect((await api('POST', '/boards', { input: 'initech', provider: 'other' })).status).toBe(400);
+    expect(await count(`SELECT count(*)::int AS n FROM jobs WHERE title = 'Confidential role'`)).toBe(0);
+  });
+
+  it('syncing again adds no duplicates and keeps the first-seen time and status', async () => {
+    const jobs = async () =>
+      (await db.query(`SELECT j.id, j.external_id, j.first_seen_at, a.status FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
+                       WHERE provider = 'ashby' ORDER BY external_id`)).rows;
+    await api('PATCH', `/jobs/${(await jobs())[0].id}/application`, { status: 'shortlisted' });
+    const before = await jobs();
+    expect(before[0].status).toBe('shortlisted');
+    expect((await syncAll(deps, 'test')).results.find((r) => r.name === 'Initech')).toMatchObject({ ok: true, newJobs: 0 });
+    expect(await jobs()).toEqual(before);
+  });
+
+  it('closes a job only if the feed is valid, including when it becomes unlisted, and reopens it later', async () => {
+    const body = fixture('ashby-initech.json');
+    body.jobs.shift();
+    delete body.jobs[0].id; // not valid, so nothing should close
+    routes[route] = { kind: 'json', body };
+    await syncAll(deps, 'test');
+    expect(await open()).toBe(3);
+    expect((await db.query(`SELECT last_error FROM boards WHERE provider = 'ashby'`)).rows[0].last_error).toContain('malformed');
+
+    const unlisted = fixture('ashby-initech.json');
+    unlisted.jobs[0].isListed = false;
+    routes[route] = { kind: 'json', body: unlisted };
+    await syncAll(deps, 'test');
+    expect(await open()).toBe(2);
+
+    routes[route] = { kind: 'json', body: fixture('ashby-initech.json') };
+    await syncAll(deps, 'test');
+    expect(await open()).toBe(3);
+  });
+
+  it('keeps its jobs if the feed fails, or is empty only once', async () => {
+    for (const r of [{ kind: 'status', status: 500 }, { kind: 'hang' }, { kind: 'json', body: { jobs: [] } }] as Route[]) {
+      routes[route] = r;
+      await syncAll(deps, 'test');
+      expect(await open()).toBe(3);
+    }
+    await syncAll(deps, 'test'); // empty a second time in a row
+    expect(await open()).toBe(0);
+  });
+
+  it('updating the database keeps existing boards and jobs, and still rejects unknown sources', async () => {
+    const all = fileURLToPath(new URL('../migrations', import.meta.url));
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'jobsearch-ashby-'));
+    const name = 'jobsearch_ashby_upgrade_test';
+    const old = createPool(TEST_URL.replace(/[^/]+$/, name));
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const addJob = (provider: string) =>
+      old.query(`INSERT INTO jobs (provider, board_token, external_id, company, title, apply_url, posting_url) VALUES ($1, 'b', '1', 'c', 't', 'u', 'u')`, [provider]);
+    const addBoard = (provider: string) => old.query(`INSERT INTO boards (provider, board_token, name) VALUES ($1, 'b', 'n')`, [provider]);
+    try {
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE ${name}`);
+      for (const f of readdirSync(all).filter((x) => x < '008')) copyFileSync(path.join(all, f), path.join(dir, f));
+      await migrate(old, dir);
+      for (const p of ['greenhouse', 'lever']) await addBoard(p);
+      for (const p of ['greenhouse', 'lever', 'manual']) await addJob(p);
+      await expect(addBoard('ashby')).rejects.toThrow('boards_provider_check');
+      const rows = async () => [(await old.query('SELECT * FROM boards ORDER BY id')).rows, (await old.query('SELECT * FROM jobs ORDER BY id')).rows];
+      const before = await rows();
+
+      expect(await migrate(old, all)).toContain('008_ashby.sql');
+      expect(await rows()).toEqual(before);
+      await addBoard('ashby');
+      await addJob('ashby');
+      await expect(addBoard('other')).rejects.toThrow('boards_provider_check');
+      await expect(addJob('other')).rejects.toThrow('jobs_provider_check');
+    } finally {
+      await old.end();
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.end();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

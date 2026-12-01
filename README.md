@@ -8,7 +8,7 @@ A job-search dashboard that runs on your own computer. It collects jobs from com
 
 ## Features
 
-- **Job tracking:** watches company job boards on Greenhouse and Lever. You can also add other jobs by URL.
+- **Job tracking:** watches company job boards on Greenhouse, Lever and Ashby. You can also add other jobs by URL.
 - **Clear scoring:** uses fixed rules to score each job from 0 to 100, and shows its reasons. Professional and personal-project skills are kept separate.
 - **Reliable syncing:** avoids duplicate jobs. It doesn't close jobs when a feed fails or looks incomplete.
 - **Application tracking:** includes status history, notes, saved answers, and backend and full-stack résumés. A job is marked as applied only after you confirm it.
@@ -29,7 +29,7 @@ A job-search dashboard that runs on your own computer. It collects jobs from com
 ```text
 Browser (React) --> Node.js app: API + job syncing --> PostgreSQL
                          |
-                         |--> Greenhouse and Lever public feeds
+                         |--> Greenhouse, Lever and Ashby public feeds
                          |--> Google sign-in and Gmail (optional)
 ```
 
@@ -158,22 +158,23 @@ docker compose up -d
 2. Paste the company's careers URL, then click **Add & sync**. Supported forms:
    - Greenhouse: `https://boards.greenhouse.io/<token>`, `https://job-boards.greenhouse.io/<token>`, `…/embed/job_board?for=<token>`, or `greenhouse:<token>`
    - Lever: `https://jobs.lever.co/<site>` or `lever:<site>`
+   - Ashby: `https://jobs.ashbyhq.com/<name>` or `ashby:<name>`. Uppercase and lowercase names are treated as the same board.
    - EU-hosted boards (`job-boards.eu.greenhouse.io`, `jobs.eu.lever.co`) are detected automatically. Greenhouse serves EU boards from its standard API address; Lever has a separate EU address.
    - Or pick a provider and type only the board identifier.
 3. The board is fetched right away. The table shows its open-job count, the last successful check and the latest error. A wrong identifier shows `Board not found (HTTP 404)`.
 
-To find a company's board, open a job on its careers site. If the URL or the "Apply" link goes to `greenhouse.io` or `lever.co`, the segment after the domain is the token.
+To find a company's board, open a job on its careers site. If the URL or the "Apply" link goes to `greenhouse.io`, `lever.co` or `jobs.ashbyhq.com`, the segment after the domain is the token.
 
-If a company isn't on Greenhouse or Lever, use **Jobs → + Add job by URL** to paste the official posting URL and its details.
+If a company isn't on Greenhouse, Lever or Ashby, use **Jobs → + Add job by URL** to paste the official posting URL and its details.
 
 ## How it works
 
 | Area | Behaviour |
 | --- | --- |
 | Polling | Syncs all enabled boards at startup and every 10 min (change this in **Settings**). **Sync now** runs a sync immediately. Polling runs in the backend, so it continues with the dashboard closed, as long as Docker is running and the laptop is awake and online. Syncs never overlap. Each request has a timeout (`REQUEST_TIMEOUT_MS`). |
-| Feeds | Greenhouse: `GET boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true` (one unpaginated list, with `meta.total`). Lever: `GET api.lever.co/v0/postings/{site}?mode=json&skip=…&limit=100`, read page by page. Lever gives no total, so each page starts on the last job of the previous page. If that job isn't there, the list changed while it was being read, and it counts as incomplete. Both are public and need no auth. |
-| Storage | Jobs are upserted by (provider, board, job ID). The source's publication date (Greenhouse `first_published`, Lever `createdAt`) is stored separately from this app's `first_seen_at`, which is never overwritten. |
-| Failures | A failed or timed-out board keeps all its jobs, records the error, and the other boards still sync. A job is marked closed only when it is missing from a successfully fetched feed that is complete: for Greenhouse, the listed count must equal `meta.total` when it is provided; for Lever, the pages must line up; and nothing can be malformed. An empty feed closes jobs only if the next successful check is also empty. If any page fails, none of that board's results are saved. The latest error stays visible after a board recovers, with the time it was resolved. A closed job that reappears is reopened. |
+| Feeds | Greenhouse: `GET boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true` (one unpaginated list, with `meta.total`). Lever: `GET api.lever.co/v0/postings/{site}?mode=json&skip=…&limit=100`, read page by page. Lever gives no total, so each page starts on the last job of the previous page. If that job isn't there, the list changed while it was being read, and it counts as incomplete. Ashby: `GET api.ashbyhq.com/posting-api/job-board/{name}` (one list, with no total). Jobs it marks as unlisted aren't added. All three are public and need no auth. |
+| Storage | Jobs are upserted by (provider, board, job ID). The source's publication date (Greenhouse `first_published`, Lever `createdAt`, Ashby `publishedAt`) is stored separately from this app's `first_seen_at`, which is never overwritten. |
+| Failures | A failed or timed-out board keeps all its jobs, records the error, and the other boards still sync. A job is marked closed only when it is missing from a successfully fetched feed that is complete: for Greenhouse, the listed count must equal `meta.total` when it is provided; for Lever, the pages must line up; for Ashby, every listed job must have its own ID; and nothing can be malformed. Ashby gives no total, so a list that looks valid but was cut short can't be detected. An empty feed closes jobs only if the next successful check is also empty. If any page fails, none of that board's results are saved. The latest error stays visible after a board recovers, with the time it was resolved. A closed job that reappears is reopened. |
 | Status | Your application status (New, Shortlisted, Ready, Applied, Interview, Rejected, Skipped), notes and applied date are stored apart from the job. Sync never touches them. Each status change is saved in one transaction with its history and submission record. |
 | "Just discovered" | Jobs that appear on a board after its first import (last 72 h). The first import of a board is not flagged, so adding a big company doesn't flood the panel. A blue dot marks jobs you haven't opened. |
 | Matching | Deterministic score from 0 to 100: role ≤30, seniority/experience ≤15, location ≤25, skills ≤30, domain bonus ≤5. Node.js, Express, REST, SQL and microservices carry the most weight. Personal-project skills count at half weight and are labelled as such. Hard caps apply to deal-breakers: location outside India, off-target roles, roles too senior. Each job shows short reasons, plus ⚑ flags for things to review (unclear location, remote with no stated country, unclear or multiple experience requirements). |
@@ -339,7 +340,7 @@ Stop it when you're done:
 docker compose -f docker-compose.test.yml down
 ```
 
-The tests use fixture feeds in `backend/test/fixtures` and three throwaway databases (`jobsearch_test`, `jobsearch_auth_test` and `jobsearch_gmail_test`) on that temporary server. They make no network calls and submit nothing. They cover URL parsing, feed normalisation, scoring, no duplicates on repeated sync, status and first-seen preserved across resync, failed or timed-out fetches preserving data, complete, incomplete and empty feeds, Lever paging, error history, overlapping-sync protection, the approve → confirm → Applied rule, rollback when a save fails partway, the to-do list, login and sessions, request checks, keeping request bodies out of the logs, and Gmail. The Gmail tests use a fake Google and made-up email. They cover sign-in, encryption, expired access, keeping several accounts separate, hostile email, links, tasks and replies (reviewing, sending only once, unclear results and unsafe addresses or headers). There are no automated frontend tests.
+The tests use fixture feeds in `backend/test/fixtures` and three throwaway databases (`jobsearch_test`, `jobsearch_auth_test` and `jobsearch_gmail_test`) on that temporary server. The upgrade tests create other databases and remove them afterwards. They make no network calls and submit nothing. They cover URL parsing, feed normalisation, scoring, no duplicates on repeated sync, status and first-seen preserved across resync, failed or timed-out fetches preserving data, complete, incomplete and empty feeds, Lever paging, Ashby feeds, error history, overlapping-sync protection, the approve → confirm → Applied rule, rollback when a save fails partway, the to-do list, login and sessions, request checks, keeping request bodies out of the logs, and Gmail. The Gmail tests use a fake Google and made-up email. They cover sign-in, encryption, expired access, keeping several accounts separate, hostile email, links, tasks and replies (reviewing, sending only once, unclear results and unsafe addresses or headers). There are no automated frontend tests.
 
 Hot-reload dev loop: start the temporary database and stop the app container (`docker compose stop app`), because both use port 8080. Then run `npm run dev` in `backend/` (API on :8080, with its files in `data/dev`), then `npm run dev` in `frontend/` (UI on http://127.0.0.1:5173, proxying `/api`).
 
@@ -347,10 +348,11 @@ Layout: `backend/src/providers` (feeds and URL parsing), `sync.ts` (upsert, sche
 
 ## Limitations
 
-- Only Greenhouse and Lever boards are polled. Other sites (Workday, Ashby, LinkedIn…) need **Add job by URL**.
+- Only Greenhouse, Lever and Ashby boards are polled. Other sites (Workday, LinkedIn…) need **Add job by URL**.
 - Scoring is keyword-based. It can misread unusual titles or locations, which is why reasons and flags are shown.
 - Lever's `createdAt` is the posting's creation time, used as the publication date. Greenhouse lists don't always include `first_published`.
 - Page checks catch most changes made while a Lever list is being read, but can't detect every combination of changes. A job closed by mistake reopens when it next appears in the feed.
+- Ashby gives no total. If it returns a valid-looking list with jobs missing, the app could close those jobs by mistake. They reopen when they next appear in the feed. Ashby's documentation also doesn't mention the job ID the app uses, although the real feeds checked include it. Jobs without an ID are skipped, and none of that board's jobs are closed in that check.
 - Large Lever boards need several requests, so a slow connection is more likely to fail a check. Existing jobs are kept, and the app tries again at the next sync.
 - Polling stops while the laptop sleeps. The next sync after waking catches up.
 

@@ -1,4 +1,5 @@
-export type ProviderId = 'greenhouse' | 'lever';
+export const PROVIDERS = ['greenhouse', 'lever', 'ashby'] as const;
+export type ProviderId = (typeof PROVIDERS)[number];
 export type Region = 'global' | 'eu';
 
 export interface BoardRef {
@@ -45,6 +46,13 @@ export function isWebUrl(value: unknown): value is string {
   } catch {
     return false;
   }
+}
+
+/** A date from a feed, or null if it's missing or invalid. */
+export function parseDate(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 export class FeedError extends Error {

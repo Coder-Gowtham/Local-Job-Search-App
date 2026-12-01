@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
-import { parseBoardInput } from '../providers/index.js';
+import { parseBoardInput, PROVIDERS } from '../providers/index.js';
 import { syncAll } from '../sync.js';
 import { ah, HttpError, idParam } from './util.js';
 
@@ -21,7 +21,7 @@ export function boardsRouter(deps: AppDeps) {
     const body = z
       .object({
         input: z.string().min(1).max(500),
-        provider: z.enum(['greenhouse', 'lever']).optional(),
+        provider: z.enum(PROVIDERS).optional(),
         region: z.enum(['global', 'eu']).optional(),
         name: z.string().max(200).optional(),
       })
@@ -30,10 +30,10 @@ export function boardsRouter(deps: AppDeps) {
     if (!ref) {
       throw new HttpError(
         400,
-        'Not a recognised Greenhouse or Lever board. Paste a URL like https://boards.greenhouse.io/acme or https://jobs.lever.co/acme, or pick a provider and enter the board identifier.',
+        'Not a recognised Greenhouse, Lever or Ashby board. Paste a URL like https://boards.greenhouse.io/acme, https://jobs.lever.co/acme or https://jobs.ashbyhq.com/acme, or pick a provider and enter the board identifier.',
       );
     }
-    if (body.region) ref.region = body.region;
+    if (body.region && ref.provider !== 'ashby') ref.region = body.region;
     const name = body.name?.trim() || ref.boardToken.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const ins = await db.query(
       `INSERT INTO boards (provider, board_token, region, name) VALUES ($1,$2,$3,$4)

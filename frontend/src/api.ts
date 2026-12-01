@@ -16,7 +16,7 @@ export const LOCATION_LABEL: Record<string, string> = {
 
 export interface Board {
   id: number;
-  provider: 'greenhouse' | 'lever';
+  provider: 'greenhouse' | 'lever' | 'ashby';
   board_token: string;
   region: 'global' | 'eu';
   name: string;

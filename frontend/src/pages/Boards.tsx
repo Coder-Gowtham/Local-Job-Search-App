@@ -5,7 +5,7 @@ export function BoardsPage({ version, onChanged }: { version: number; onChanged:
   const [boards, setBoards] = useState<Board[]>([]);
   const [input, setInput] = useState('');
   const [name, setName] = useState('');
-  const [provider, setProvider] = useState<'' | 'greenhouse' | 'lever'>('');
+  const [provider, setProvider] = useState<'' | Board['provider']>('');
   const [region, setRegion] = useState<'' | 'eu'>('');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -36,7 +36,7 @@ export function BoardsPage({ version, onChanged }: { version: number; onChanged:
         input,
         name: name || undefined,
         provider: provider || undefined,
-        region: region || undefined,
+        region: provider === 'ashby' ? undefined : region || undefined,
       });
       setInput('');
       setName('');
@@ -52,8 +52,9 @@ export function BoardsPage({ version, onChanged }: { version: number; onChanged:
       <form className="card form" onSubmit={add}>
         <strong>Add a company board</strong>
         <span className="muted small">
-          Paste a Greenhouse or Lever careers URL — e.g. <code>https://boards.greenhouse.io/acme</code>,{' '}
-          <code>https://job-boards.greenhouse.io/acme</code>, <code>https://jobs.lever.co/acme</code> — or choose a provider and type just the
+          Paste a Greenhouse, Lever or Ashby careers URL — e.g. <code>https://boards.greenhouse.io/acme</code>,{' '}
+          <code>https://job-boards.greenhouse.io/acme</code>, <code>https://jobs.lever.co/acme</code>,{' '}
+          <code>https://jobs.ashbyhq.com/acme</code> — or choose a provider and type just the
           board identifier.
         </span>
         <div className="row-gap wrap">
@@ -63,8 +64,9 @@ export function BoardsPage({ version, onChanged }: { version: number; onChanged:
             <option value="">Detect provider from URL</option>
             <option value="greenhouse">Greenhouse</option>
             <option value="lever">Lever</option>
+            <option value="ashby">Ashby</option>
           </select>
-          <select value={region} onChange={(e) => setRegion(e.target.value as typeof region)}>
+          <select value={provider === 'ashby' ? '' : region} disabled={provider === 'ashby'} onChange={(e) => setRegion(e.target.value as typeof region)}>
             <option value="">Region: auto</option>
             <option value="eu">EU-hosted board</option>
           </select>

@@ -1,0 +1,65 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "title": " Backend Engineer (Node.js) ",
+      "department": "Engineering",
+      "team": "Payments",
+      "employmentType": "FullTime",
+      "location": "Head office",
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-20T09:30:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": { "postalAddress": { "addressLocality": "Bengaluru", "addressRegion": "Karnataka", "addressCountry": "India" } },
+      "jobUrl": "https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000001",
+      "applyUrl": "https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000001/application",
+      "descriptionHtml": "<p>Ignored when there is plain text</p>",
+      "descriptionPlain": "Build payment services with Node.js, Express and MySQL. 3-5 years of experience."
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "title": "Platform Engineer",
+      "department": "Engineering",
+      "team": "Engineering",
+      "location": "Remote - US",
+      "secondaryLocations": [
+        { "location": "India - Remote", "address": { "postalAddress": { "addressLocality": null, "addressCountry": "India" } } }
+      ],
+      "publishedAt": "not a date",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": { "postalAddress": { "addressCountry": "USA" } },
+      "jobUrl": "https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000002",
+      "applyUrl": "javascript:alert(1)",
+      "descriptionHtml": "<p>Work with <b>Node.js</b></p><script>x()</script>"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "title": "Backend Engineer",
+      "department": null,
+      "team": null,
+      "location": "Remote",
+      "secondaryLocations": null,
+      "publishedAt": "2026-11-21T09:30:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": null,
+      "address": { "postalAddress": { "addressCountry": "India" } },
+      "jobUrl": "https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000003",
+      "applyUrl": "https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000003/application",
+      "descriptionPlain": "Node.js and PostgreSQL."
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "title": "Confidential role",
+      "location": "Bengaluru",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/initech/00000000-0000-4000-8000-000000000004",
+      "descriptionPlain": "Only for people with a direct link."
+    }
+  ]
+}
