@@ -47,6 +47,7 @@ The [technical document](docs/TECHNICAL.md) explains the architecture, database,
 - [Your data](#your-data)
 - [Development and tests](#development-and-tests)
 - [Limitations](#limitations)
+- [Licence](#licence)
 
 ## Start it
 
@@ -352,3 +353,7 @@ Layout: `backend/src/providers` (feeds and URL parsing), `sync.ts` (upsert, sche
 - Page checks catch most changes made while a Lever list is being read, but can't detect every combination of changes. A job closed by mistake reopens when it next appears in the feed.
 - Large Lever boards need several requests, so a slow connection is more likely to fail a check. Existing jobs are kept, and the app tries again at the next sync.
 - Polling stops while the laptop sleeps. The next sync after waking catches up.
+
+## Licence
+
+This project uses the [MIT licence](LICENSE). You can use, change and share it if you keep the copyright and licence notice. It comes without a warranty.
