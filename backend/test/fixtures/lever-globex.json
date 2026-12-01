@@ -1,0 +1,41 @@
+[
+  {
+    "id": "a1b2c3d4-0001",
+    "text": "Node.js Developer",
+    "createdAt": 1763900000000,
+    "hostedUrl": "https://jobs.lever.co/globex/a1b2c3d4-0001",
+    "applyUrl": "https://jobs.lever.co/globex/a1b2c3d4-0001/apply",
+    "workplaceType": "remote",
+    "country": "IN",
+    "categories": { "location": "Remote", "allLocations": ["Remote"], "team": "Platform", "department": "Engineering", "commitment": "Full-time" },
+    "descriptionPlain": "Build microservices with Node.js, Express and MySQL. 3+ years of experience.",
+    "lists": [{ "text": "Requirements", "content": "<li>REST API design</li><li>JWT auth</li>" }],
+    "additionalPlain": ""
+  },
+  {
+    "id": "a1b2c3d4-0002",
+    "text": "Product Designer",
+    "createdAt": 1763900000000,
+    "hostedUrl": "https://jobs.lever.co/globex/a1b2c3d4-0002",
+    "applyUrl": "https://jobs.lever.co/globex/a1b2c3d4-0002/apply",
+    "workplaceType": "on-site",
+    "country": "IN",
+    "categories": { "location": "Bengaluru", "allLocations": ["Bengaluru"], "team": "Design" },
+    "descriptionPlain": "Figma, design systems.",
+    "lists": [],
+    "additionalPlain": ""
+  },
+  {
+    "id": "a1b2c3d4-0003",
+    "text": "Backend Engineer",
+    "createdAt": 1763900000000,
+    "hostedUrl": "https://jobs.lever.co/globex/a1b2c3d4-0003",
+    "applyUrl": "https://jobs.lever.co/globex/a1b2c3d4-0003/apply",
+    "workplaceType": "remote",
+    "country": null,
+    "categories": { "location": "Remote", "allLocations": ["Remote"] },
+    "descriptionPlain": "Node.js and PostgreSQL. Work with a distributed team.",
+    "lists": [],
+    "additionalPlain": ""
+  }
+]

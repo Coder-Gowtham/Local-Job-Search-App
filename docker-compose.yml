@@ -1,0 +1,45 @@
+name: jobsearch
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jobsearch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}
+      POSTGRES_DB: ${POSTGRES_DB:-jobsearch}
+    # No ports: only containers on this project's Docker network can connect. Tests use docker-compose.test.yml.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jobsearch} -d ${POSTGRES_DB:-jobsearch}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-jobsearch}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see README.md)}@db:5432/${POSTGRES_DB:-jobsearch}
+      PORT: 8080
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-10}
+      REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-20000}
+      SYNC_ON_STARTUP: ${SYNC_ON_STARTUP:-true}
+      DATA_DIR: /data
+      # Gmail (optional): see "Connect Gmail" in README.md
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GMAIL_TOKEN_KEY: ${GMAIL_TOKEN_KEY:-}
+      PUBLIC_URL: http://localhost:${APP_PORT:-8080}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    volumes:
+      # Résumé files and your profile seed stay on your laptop in ./data (git-ignored)
+      - ./data:/data
+
+volumes:
+  pgdata:

@@ -1,0 +1,148 @@
+{
+  "profile": {
+    "candidate": {
+      "fullName": "",
+      "email": "",
+      "phone": "",
+      "currentLocation": "",
+      "linkedin": "",
+      "github": "",
+      "portfolio": "",
+      "totalExperience": "",
+      "currentCtc": "",
+      "expectedCtc": "",
+      "noticePeriod": ""
+    },
+    "summary": "",
+    "experience": [
+      {
+        "company": "Example Co",
+        "role": "Backend Developer",
+        "period": "2022–2025",
+        "highlights": [
+          "REST APIs"
+        ]
+      }
+    ],
+    "professionalSkills": [
+      "Node.js",
+      "Express.js",
+      "MySQL",
+      "REST APIs"
+    ],
+    "personalProjectSkills": [
+      "React"
+    ],
+    "domains": [
+      "fintech"
+    ],
+    "preferences": {
+      "targetRoles": [
+        "Backend Engineer",
+        "Node.js Developer",
+        "Full-Stack Developer"
+      ],
+      "minYears": 3,
+      "maxYears": 5,
+      "preferredCities": [
+        "Bengaluru",
+        "Bangalore"
+      ],
+      "acceptRemoteIndia": true,
+      "acceptOtherIndiaCities": false
+    }
+  },
+  "answers": [
+    {
+      "question": "Expected CTC",
+      "answer": "",
+      "tags": [
+        "ctc",
+        "salary",
+        "compensation"
+      ],
+      "always_show": true
+    },
+    {
+      "question": "Current CTC",
+      "answer": "",
+      "tags": [
+        "ctc",
+        "salary"
+      ],
+      "always_show": true
+    },
+    {
+      "question": "Notice period",
+      "answer": "",
+      "tags": [
+        "notice"
+      ],
+      "always_show": true
+    },
+    {
+      "question": "Total years of experience",
+      "answer": "",
+      "tags": [
+        "experience"
+      ],
+      "always_show": true
+    },
+    {
+      "question": "Years of experience with Node.js",
+      "answer": "",
+      "tags": [
+        "node"
+      ],
+      "always_show": false
+    },
+    {
+      "question": "Do you have fintech experience?",
+      "answer": "",
+      "tags": [
+        "fintech",
+        "payments",
+        "onboarding",
+        "banking"
+      ],
+      "always_show": false
+    },
+    {
+      "question": "Frontend / React experience",
+      "answer": "",
+      "tags": [
+        "react",
+        "frontend",
+        "full stack",
+        "full-stack"
+      ],
+      "always_show": false
+    },
+    {
+      "question": "Are you willing to relocate / work from Bengaluru?",
+      "answer": "",
+      "tags": [
+        "relocation",
+        "location"
+      ],
+      "always_show": false
+    },
+    {
+      "question": "Do you require visa sponsorship?",
+      "answer": "",
+      "tags": [
+        "visa",
+        "sponsorship"
+      ],
+      "always_show": false
+    },
+    {
+      "question": "Why are you interested in this role?",
+      "answer": "",
+      "tags": [
+        "motivation"
+      ],
+      "always_show": false
+    }
+  ]
+}
